@@ -1,4 +1,4 @@
-# Roberto Ponce Paniagua - 4 Dic - VERSIÓN A
+# Roberto Ponce Paniagua - 13 Dic - VERSIÓN A
 
 from pathlib import Path
 
@@ -11,7 +11,7 @@ CARPETA = Path(__file__).resolve().parent
 ARCHIVO_ENTRADA = CARPETA / "PR01 Datos.xlsx"
 # la copia del original
 ARCHIVO_SALIDA = CARPETA / "PR01_Datos_actualizado.xlsx"
-# tupla con los grupos válidos
+CURSO = "2025-2026"
 GRUPOS_VALIDOS = ("DAW1", "DAW2")
 TURNOS = ("Mañana", "Tarde")
 ZONAS = ("Planta Baja", "Planta 1", "Planta 2")
@@ -45,7 +45,7 @@ def mostrar_alumnos(alumnos):
         print(f"{alumno['nombre']} {alumno['apellidos']} - {alumno['grupo_actual']}")
     print(f"Total de alumnos: {len(alumnos)}")
 
-    grupo = pedir_grupo()
+    grupo = pedir_opcion("Grupo", GRUPOS_VALIDOS)
     if grupo is None:
         return
 
@@ -114,34 +114,13 @@ def guardar_y_salir(datos):
 #  ---- Funciones auxiliares
 
 
-def generar_id(personas: list, prefijo: str) -> str:
-    """ Genera un id superior al más alto de la lista """
-    id_alto = 0
+def generar_id(personas, prefijo):
+    # Ejemplo: si el mayor ID es CNS002, el siguiente será CNS003.
+    mayor = 0
     for persona in personas:
         numero = int(persona["id_persona"].removeprefix(prefijo))
-        id_alto = max(id_alto, numero)
-
-    return f"{prefijo}{id_alto + 1:03}"
-
-
-def generar_correo(identificador: str, nombre: str | None = None, appellidos: str | None = None):
-    """Genera un correo de forma generalizada"""
-
-    if identificador.startswith("ALU"):
-        # Genera gmail para Alumnos
-        num_id = identificador.removeprefix("ALU")
-        return f"al{num_id}@g.educaand.es"
-    elif identificador.startswith("PROF"):
-        # Genera gmail para Profesores
-        if nombre and appellidos:
-            letra_inicial = nombre[0].lower()
-            primer_apellido = appellidos.split()[0].lower()
-            return f"{letra_inicial}{primer_apellido}@g.educaand.es"
-
-        raise ValueError("El profesor necesita nombre y apellido")
-
-    # para la conserjería y limpieza
-    return "N/A"
+        mayor = max(mayor, numero)
+    return f"{prefijo}{mayor + 1:03d}"
 
 
 def pedir_opcion(mensaje, opciones):
@@ -158,19 +137,94 @@ def pedir_opcion(mensaje, opciones):
         print("Opción incorrecta. Inténtalo de nuevo.")
 
 
-def pedir_grupo() -> str | None:
-    return pedir_opcion("Elige un grupo", GRUPOS_VALIDOS)
+def pedir_texto(mensaje):
+    texto = input(mensaje).strip()
+    while not texto:
+        print("Este campo es obligatorio.")
+        texto = input(mensaje).strip()
+    return texto
 
 
-def pedir_datos_personales():
+def pedir_datos_personales(personas, prefijo):
     return {
-        "nombre": input("Nombre: ").strip().title(),
-        "apellidos": input("Apellidos: ").strip().title(),
+        "id_persona": generar_id(personas, prefijo),
+        "nombre": pedir_texto("Nombre: ").title(),
+        "apellidos": pedir_texto("Apellidos: ").title(),
         "telefono": input("Teléfono: ").strip(),
+        "email_corporativo": "N/A",
         "email_personal": input("Correo personal: ").strip().lower(),
         "fecha_ingreso": date.today().isoformat(),
         "fecha_salida": None
     }
+
+
+# Case 1
+def alta_alumno(datos):
+    alumno = pedir_datos_personales(datos["Alumnos"], "ALU")
+    grupo = pedir_opcion("Grupo", GRUPOS_VALIDOS)
+    if grupo is None:
+        return
+
+    numero = alumno["id_persona"].removeprefix("ALU")
+    alumno["email_corporativo"] = f"al{numero}@g.educaand.es"
+    alumno["grupo_actual"] = grupo
+    alumno["curso_academico"] = CURSO
+    datos["Alumnos"].append(alumno)
+
+    # La matrícula crea una fila de notas por cada asignatura del grupo.
+    for asignatura in datos["Asignaturas"]:
+        if asignatura["grupo"] == grupo:
+            datos["Notas"].append({
+                "curso_academico": CURSO,
+                "id_alumno": alumno["id_persona"],
+                "grupo": grupo,
+                "id_asignatura": asignatura["id_asignatura"],
+                "trimestre_1": None,
+                "trimestre_2": None,
+                "evaluacion_final_1": None,
+                "evaluacion_final_2": None
+            })
+    print("Alumno matriculado:", alumno["id_persona"])
+
+
+# Case 2
+def alta_profesor(datos):
+    profesor = pedir_datos_personales(datos["Profesores"], "PROF")
+    inicial = profesor["nombre"][0].lower()
+    apellido = profesor["apellidos"].split()[0].lower()
+    profesor["email_corporativo"] = f"{inicial}{apellido}@g.educaand.es"
+    profesor["curso_academico"] = CURSO
+    profesor["asignaturas_impartidas"] = None
+    datos["Profesores"].append(profesor)
+    print("Profesor registrado:", profesor["id_persona"])
+
+
+# Case 3
+def alta_conserje(datos):
+    conserje = pedir_datos_personales(datos["Conserjeria"], "CNS")
+    turno = pedir_opcion("Turno", TURNOS)
+    if turno is None:
+        return
+
+    conserje["turno"] = turno
+    datos["Conserjeria"].append(conserje)
+    print("Conserje registrado:", conserje["id_persona"])
+
+
+# Case 4
+def alta_limpieza(datos):
+    persona = pedir_datos_personales(datos["Limpieza"], "LMP")
+    turno = pedir_opcion("Turno", TURNOS)
+    if turno is None:
+        return
+    zona = pedir_opcion("Zona", ZONAS)
+    if zona is None:
+        return
+
+    persona["turno"] = turno
+    persona["zona_asignada"] = zona
+    datos["Limpieza"].append(persona)
+    print("Personal de limpieza registrado:", persona["id_persona"])
 
 
 def buscar_persona(personas, identificador):
@@ -181,7 +235,7 @@ def buscar_persona(personas, identificador):
     return None
 
 
-def dar_baja(personas):
+def pedir_persona_activa(personas):
     identificador = input("Introduce el ID: ").strip().upper()
     persona = buscar_persona(personas, identificador)
 
@@ -193,51 +247,45 @@ def dar_baja(personas):
         print("Esta persona ya está de baja.")
         return
 
+    return persona
+
+
+# Casos 5 a 8: solo cambiamos la fecha para conservar el historial.
+def dar_baja(personas):
+    persona = pedir_persona_activa(personas)
+    if persona is None:
+        return
+
     persona["fecha_salida"] = date.today().isoformat()
     print("Baja realizada correctamente.")
 
 
-def matricular_alumno(datos, alumno):
-    """Alta de alumno: Añade datos personales y asigna a un curso academico"""
-
-
-# ---------------------------
-
-# ----- FUNCIONES CASE -----
-
-# Case 1
-def alta_alumno(datos: dict) -> None:
-    """Registra un alumno y lo matricula en sus asignaturas."""
-    alumnos = datos["Alumnos"]
-
-    nombre = input("Nombre del alumno: ").strip()
-    apellidos = input("Apellidos del alumno: ").strip()
-    telefono = input("Teléfono del alumno: ").strip()
-    identificador = generar_id(alumnos, "ALU")
-    email_corporativo = generar_correo(identificador)
-    fecha_ingreso = date.today().isoformat()
-
-# Case 2
-def alta_profesor(datos: dict) -> None:
-    """Registra un nuevo profesor."""
-
-# Case 3
-def alta_conserje(datos: dict) -> None:
-    """Registra un conserje y asigna su turno."""
-
-# Case 4
-def alta_limpieza(datos: dict) -> None:
-    """Registra personal de limpieza y asigna turno y zona."""
-
-# Casos 5 a 8: el menú llama directamente a dar_baja().
-
 # Case 9
-def cambiar_turno(datos: dict) -> None:
-    """Modifica el turno de un conserje o personal de limpieza."""
+def cambiar_turno(datos):
+    personal = datos["Conserjeria"] + datos["Limpieza"]
+    persona = pedir_persona_activa(personal)
+    if persona is None:
+        return
+
+    print("Turno actual:", persona["turno"])
+    turno = pedir_opcion("Nuevo turno", TURNOS)
+    if turno is not None:
+        persona["turno"] = turno
+        print("Turno actualizado correctamente.")
+
 
 # Case 10
-def cambiar_zona(datos: dict) -> None:
-    """Modifica la zona asignada al personal de limpieza."""
+def cambiar_zona(datos):
+    persona = pedir_persona_activa(datos["Limpieza"])
+    if persona is None:
+        return
+
+    print("Zona actual:", persona["zona_asignada"])
+    zona = pedir_opcion("Nueva zona", ZONAS)
+    if zona is not None:
+        persona["zona_asignada"] = zona
+        print("Zona actualizada correctamente.")
+
 
 # Case 11
 def asignar_profesor(datos: dict) -> None:
@@ -295,56 +343,39 @@ def menu_principal(datos):
 
         match opcion:
             case 1:
-                # 1. Alta de alumno
                 alta_alumno(datos)
             case 2:
-                # 2. Alta de profesor
                 alta_profesor(datos)
             case 3:
-                # 3. Alta de conserje
                 alta_conserje(datos)
             case 4:
-                # 4. Alta de personal de limpieza
                 alta_limpieza(datos)
             case 5:
-                # 5. Baja de alumno
                 dar_baja(datos["Alumnos"])
             case 6:
-                # 6. Baja de profesor
                 dar_baja(datos["Profesores"])
             case 7:
-                # 7. Baja de conserje
                 dar_baja(datos["Conserjeria"])
             case 8:
-                # 8. Baja de personal de limpieza
                 dar_baja(datos["Limpieza"])
             case 9:
-                # 9. Cambiar turno
                 cambiar_turno(datos)
             case 10:
-                # 10. Cambiar zona asignada
                 cambiar_zona(datos)
             case 11:
-                # 11. Asignar profesor a asignatura
                 asignar_profesor(datos)
             case 12:
-                # 12. Introducir o modificar nota individual
                 introducir_nota_individual(datos)
             case 13:
-                # 13. Introducción masiva de notas por grupo
                 carga_masiva_notas(datos)
             case 14:
-                # 14. Imprimir expediente académico
                 imprimir_expediente(datos)
             case 15:
-                # 15. Guardar cambios y salir
                 if guardar_y_salir(datos):
                     return
             case 0:
-                # 0. Salir sin guardar
                 return
             case _:
-                # Opción incorrecta
                 print("Opción incorrecta. Introduce un número del 0 al 15.")
 
 
