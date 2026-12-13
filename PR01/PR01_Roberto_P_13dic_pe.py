@@ -3,6 +3,7 @@
 from pathlib import Path
 
 import pandas as pd
+from datetime import date
 
 
 CARPETA = Path(__file__).resolve().parent
@@ -10,12 +11,13 @@ CARPETA = Path(__file__).resolve().parent
 ARCHIVO_ENTRADA = CARPETA / "PR01 Datos.xlsx"
 # la copia del original
 ARCHIVO_SALIDA = CARPETA / "PR01_Datos_actualizado.xlsx"
-# tupla con lso grupos validos
+# tupla con los grupos válidos
 GRUPOS_VALIDOS = ("DAW1", "DAW2")
 TURNOS = ("Mañana", "Tarde")
 ZONAS = ("Planta Baja", "Planta 1", "Planta 2")
 
 # --------------------- CARGA Y GUARDADO DE DATOS EN XLSX
+
 
 def cargar_datos(ruta):
     # leemos todas las hojas del excel
@@ -23,7 +25,7 @@ def cargar_datos(ruta):
     datos = {}
     for nombre, tabla in hojas.items():
         tabla = tabla.replace("", None)
-        # cada fila queda como un dicionario
+        # cada fila queda como un diccionario
         datos[nombre] = tabla.to_dict(orient="records")
     return datos
 
@@ -35,18 +37,17 @@ def guardar_datos(datos, ruta):
             pd.DataFrame(filas).to_excel(escritor, sheet_name=nombre, index=False)
 
 
-
 # ---------------------
+
 
 def mostrar_alumnos(alumnos):
     for alumno in alumnos:
         print(f"{alumno['nombre']} {alumno['apellidos']} - {alumno['grupo_actual']}")
     print(f"Total de alumnos: {len(alumnos)}")
 
-    # pedimos el grupo otra vez si no es valido
-    grupo = input("Elige un grupo (DAW1 o DAW2): ").strip().upper()
-    while grupo not in GRUPOS_VALIDOS:
-        grupo = input("Grupo incorrecto. Escribe DAW1 o DAW2: ").strip().upper()
+    grupo = pedir_grupo()
+    if grupo is None:
+        return
 
     print(f"Alumnos de {grupo}:")
     for alumno in alumnos:
@@ -54,40 +55,34 @@ def mostrar_alumnos(alumnos):
             print(f"{alumno['nombre']} {alumno['apellidos']}")
 
 
+def personal_activo(personas):
+    return [persona for persona in personas if not persona["fecha_salida"]]
+
+
+def turnos_cubiertos(personas, cantidad):
+    turnos = [persona["turno"] for persona in personas]
+    return all(turnos.count(turno) == cantidad for turno in TURNOS)
+
+
 def mostrar_estado_centro(datos):
     print("\nESTADO DEL CENTRO")
-    # contamos solo al personal que sigue en el centro
-    turnos_conserjes = []
-    for conserje in datos["Conserjeria"]:
-        if not conserje["fecha_salida"]:
-            turnos_conserjes.append(conserje["turno"])
+    conserjes = personal_activo(datos["Conserjeria"])
+    limpieza = personal_activo(datos["Limpieza"])
 
-    turnos_limpieza = []
-    puestos = []
-    for persona in datos["Limpieza"]:
-        if not persona["fecha_salida"]:
-            turno = persona["turno"]
-            zona = persona["zona_asignada"]
-            turnos_limpieza.append(turno)
-            puestos.append((zona, turno))
+    puestos = [(persona["zona_asignada"], persona["turno"]) for persona in limpieza]
 
     alertas = []
     # hacen falta 2 conserjes por la mañana y 2 por la tarde
-    if len(turnos_conserjes) < 4:
+    if len(conserjes) < 4:
         alertas.append("Falta personal de conserjería.")
-    for turno in TURNOS:
-        if turnos_conserjes.count(turno) != 2:
-            alertas.append("Conserjería necesita 2 peersonas en cada turno")
-            break
+    if not turnos_cubiertos(conserjes, 2):
+        alertas.append("Conserjería necesita 2 personas en cada turno")
 
     # en limpieza hacen falta 6 personas, 3 por turno
-    if len(turnos_limpieza) < 6:
+    if len(limpieza) < 6:
         alertas.append("Falta personal de limpieza.")
-    elif len(turnos_limpieza) == 6:
-        for turno in TURNOS:
-            if turnos_limpieza.count(turno) != 3:
-                alertas.append("Limpieza necesita 3 personas en cada turno")
-                break
+    elif len(limpieza) == 6 and not turnos_cubiertos(limpieza, 3):
+        alertas.append("Limpieza necesita 3 personas en cada turno")
 
     # miramos si hay una persona de limpieza en cada planta y turno
     for zona in ZONAS:
@@ -101,7 +96,7 @@ def mostrar_estado_centro(datos):
     for alerta in alertas:
         print(f"- {alerta}")
     if not alertas:
-        print("Conserjería y limpieza tisenen todos los turnos cubiertos.")
+        print("Conserjería y limpieza tienen todos los turnos cubiertos.")
 
 
 def guardar_y_salir(datos):
@@ -116,22 +111,18 @@ def guardar_y_salir(datos):
     return True
 
 
-
 #  ---- Funciones auxiliares
+
 
 def generar_id(personas: list, prefijo: str) -> str:
     """ Genera un id superior al más alto de la lista """
     id_alto = 0
-    
     for persona in personas:
-        id_persona = persona["id_persona"].removeprefix(prefijo)
-        id_persona = int(id_persona)
-        if id_alto < id_persona:
-            id_alto = id_persona
+        numero = int(persona["id_persona"].removeprefix(prefijo))
+        id_alto = max(id_alto, numero)
 
-    id_alto += 1
+    return f"{prefijo}{id_alto + 1:03}"
 
-    return f"{prefijo}{id_alto:003}"
 
 def generar_correo(identificador: str, nombre: str | None = None, appellidos: str | None = None):
     """Genera un correo de forma generalizada"""
@@ -147,31 +138,68 @@ def generar_correo(identificador: str, nombre: str | None = None, appellidos: st
             primer_apellido = appellidos.split()[0].lower()
             return f"{letra_inicial}{primer_apellido}@g.educaand.es"
 
-        raise ValueError("El profesor necesita nombre y appellido")
+        raise ValueError("El profesor necesita nombre y apellido")
 
-    # para la consergería y limpieza 
+    # para la conserjería y limpieza
     return "N/A"
-        
-def pedir_grupo() -> str | None:
-    """Solicita y valida el grupo académico."""
 
+
+def pedir_opcion(mensaje, opciones):
+    """Devuelve la opción tal como está escrita en la lista, o None al salir."""
     while True:
-        for indice, grupo in enumerate(GRUPOS_VALIDOS, start=1):
-            print(f"{indice} - {grupo}")
-
-        grupo_solicitado = input("\nDime qué grupo quieres (DAW1, DAW2 o salir): ").strip().upper()
-
-        if grupo_solicitado == "SALIR":
+        respuesta = input(f"{mensaje} ({', '.join(opciones)} o salir): ").strip().lower()
+        if respuesta == "salir":
             return None
 
-        if grupo_solicitado in GRUPOS_VALIDOS:
-            return grupo_solicitado
+        for opcion in opciones:
+            if respuesta == opcion.lower():
+                return opcion
 
-        print("Grupo incorrecto. Inténtalo de nuevo.")
+        print("Opción incorrecta. Inténtalo de nuevo.")
+
+
+def pedir_grupo() -> str | None:
+    return pedir_opcion("Elige un grupo", GRUPOS_VALIDOS)
+
+
+def pedir_datos_personales():
+    return {
+        "nombre": input("Nombre: ").strip().title(),
+        "apellidos": input("Apellidos: ").strip().title(),
+        "telefono": input("Teléfono: ").strip(),
+        "email_personal": input("Correo personal: ").strip().lower(),
+        "fecha_ingreso": date.today().isoformat(),
+        "fecha_salida": None
+    }
+
+
+def buscar_persona(personas, identificador):
+    for persona in personas:
+        if persona["id_persona"] == identificador:
+            return persona
+
+    return None
+
+
+def dar_baja(personas):
+    identificador = input("Introduce el ID: ").strip().upper()
+    persona = buscar_persona(personas, identificador)
+
+    if persona is None:
+        print("Persona no encontrada.")
+        return
+
+    if persona["fecha_salida"]:
+        print("Esta persona ya está de baja.")
+        return
+
+    persona["fecha_salida"] = date.today().isoformat()
+    print("Baja realizada correctamente.")
+
 
 def matricular_alumno(datos, alumno):
     """Alta de alumno: Añade datos personales y asigna a un curso academico"""
-    
+
 
 # ---------------------------
 
@@ -181,138 +209,53 @@ def matricular_alumno(datos, alumno):
 def alta_alumno(datos: dict) -> None:
     """Registra un alumno y lo matricula en sus asignaturas."""
     alumnos = datos["Alumnos"]
-    asignaturas = datos["Asignaturas"]
-    notas = datos["Notas"]
 
-    pass
-
+    nombre = input("Nombre del alumno: ").strip()
+    apellidos = input("Apellidos del alumno: ").strip()
+    telefono = input("Teléfono del alumno: ").strip()
+    identificador = generar_id(alumnos, "ALU")
+    email_corporativo = generar_correo(identificador)
+    fecha_ingreso = date.today().isoformat()
 
 # Case 2
 def alta_profesor(datos: dict) -> None:
     """Registra un nuevo profesor."""
-    profesores = datos["Profesores"]
-
-    pass
-
 
 # Case 3
 def alta_conserje(datos: dict) -> None:
     """Registra un conserje y asigna su turno."""
-    conserjes = datos["Conserjeria"]
-
-    pass
-
 
 # Case 4
 def alta_limpieza(datos: dict) -> None:
     """Registra personal de limpieza y asigna turno y zona."""
-    limpieza = datos["Limpieza"]
 
-    pass
-
-
-# Case 5
-def baja_alumno(datos: dict) -> None:
-    """Registra la baja de un alumno conservando sus notas."""
-    alumnos = datos["Alumnos"]
-
-    pass
-
-
-# Case 6
-def baja_profesor(datos: dict) -> None:
-    """Registra la baja de un profesor."""
-    profesores = datos["Profesores"]
-
-    pass
-
-
-# Case 7
-def baja_conserje(datos: dict) -> None:
-    """Registra la baja de un conserje."""
-    conserjes = datos["Conserjeria"]
-
-    pass
-
-
-# Case 8
-def baja_limpieza(datos: dict) -> None:
-    """Registra la baja del personal de limpieza."""
-    limpieza = datos["Limpieza"]
-
-    pass
-
+# Casos 5 a 8: el menú llama directamente a dar_baja().
 
 # Case 9
 def cambiar_turno(datos: dict) -> None:
     """Modifica el turno de un conserje o personal de limpieza."""
-    conserjes = datos["Conserjeria"]
-    limpieza = datos["Limpieza"]
-
-    pass
-
 
 # Case 10
 def cambiar_zona(datos: dict) -> None:
     """Modifica la zona asignada al personal de limpieza."""
-    limpieza = datos["Limpieza"]
-
-    pass
-
 
 # Case 11
 def asignar_profesor(datos: dict) -> None:
     """Asigna un profesor a una asignatura."""
-    profesores = datos["Profesores"]
-    asignaturas = datos["Asignaturas"]
-
-    pass
-
 
 # Case 12
 def introducir_nota_individual(datos: dict) -> None:
     """Introduce o modifica la nota de un alumno."""
-    alumnos = datos["Alumnos"]
-    profesores = datos["Profesores"]
-    asignaturas = datos["Asignaturas"]
-    notas = datos["Notas"]
-
-    pass
-
 
 # Case 13
 def carga_masiva_notas(datos: dict) -> None:
     """Introduce las notas de una asignatura para todo un grupo."""
-    alumnos = datos["Alumnos"]
-    profesores = datos["Profesores"]
-    asignaturas = datos["Asignaturas"]
-    notas = datos["Notas"]
-
-    pass
-
 
 # Case 14
 def imprimir_expediente(datos: dict) -> None:
     """Muestra los datos personales y las notas de un alumno."""
-    alumnos = datos["Alumnos"]
-    asignaturas = datos["Asignaturas"]
-    notas = datos["Notas"]
-
-    pass
-
-# ------------------
-
 
 def menu_principal(datos):
-
-    # separamos los datos 
-    alumnos = datos["Alumnos"]
-    profesores = datos["Profesores"]
-    conserjes = datos["Conserjeria"]
-    limpieza = datos["Limpieza"]
-    asignaturas = datos["Asignaturas"]
-    notas = datos["Notas"]
-
     while True:
         mostrar_estado_centro(datos)
 
@@ -365,16 +308,16 @@ def menu_principal(datos):
                 alta_limpieza(datos)
             case 5:
                 # 5. Baja de alumno
-                baja_alumno(datos)
+                dar_baja(datos["Alumnos"])
             case 6:
                 # 6. Baja de profesor
-                baja_profesor(datos)
+                dar_baja(datos["Profesores"])
             case 7:
                 # 7. Baja de conserje
-                baja_conserje(datos)
+                dar_baja(datos["Conserjeria"])
             case 8:
                 # 8. Baja de personal de limpieza
-                baja_limpieza(datos)
+                dar_baja(datos["Limpieza"])
             case 9:
                 # 9. Cambiar turno
                 cambiar_turno(datos)
