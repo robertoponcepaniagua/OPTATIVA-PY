@@ -1,12 +1,12 @@
 # Roberto Ponce Paniagua - 26 Dic - VERSIÓN B - POO
-
 # --- Imports
+from abc import ABC, abstractmethod
 from datetime import date
 from pathlib import Path
-import pandas as pd
-from abc import ABC, abstractmethod
-# --- EXCEL
 
+import pandas as pd
+
+# --- EXCEL
 CARPETA = Path(__file__).resolve().parent
 # el excel original
 ARCHIVO_ENTRADA = CARPETA / "PR01 Datos.xlsx"
@@ -16,13 +16,11 @@ CURSO = "2025-2026"
 GRUPOS_VALIDOS = ("DAW1", "DAW2")
 TURNOS = ("Mañana", "Tarde")
 ZONAS = ("Planta Baja", "Planta 1", "Planta 2")
-
-
 # --- CLASES
+
 
 # -- CLASE PERSONA (CLASE PADRE) --
 class Persona(ABC):
-
     def __init__(self, id_persona: str, nombre: str, apellidos: str, telefono: str, email_corporativo: str, email_personal: str, fecha_ingreso: date, fecha_salida: date | None = None) -> None:
         self.id_persona = id_persona
         self.nombre = nombre
@@ -54,39 +52,37 @@ class Persona(ABC):
 
 
 # -- CLASE ALUMNO --
-
 class Alumno(Persona):
-    def __init__(self, id_persona: str, nombre: str, apellidos: str, telefono: str, email_corporativo: str, email_personal: str, fecha_ingreso: date,grupo_actual: str,curso_academico: str ,fecha_salida: date | None = None) -> None:
+    def __init__(self, id_persona: str, nombre: str, apellidos: str, telefono: str, email_corporativo: str, email_personal: str, fecha_ingreso: date, grupo_actual: str, curso_academico: str, fecha_salida: date | None = None) -> None:
         super().__init__(id_persona, nombre, apellidos, telefono, email_corporativo, email_personal, fecha_ingreso, fecha_salida)
+        self.grupo_actual = grupo_actual
+        self.curso_academico = curso_academico
 
-def to_dict(self) -> dict:
-    """Convierte el objeto alumno en un diccionario."""
-    return {
-        "id_persona": self.id_persona,
-        "nombre": self.nombre,
-        "apellidos": self.apellidos,
-        "telefono": self.telefono,
-        "email_corporativo": self.email_corporativo,
-        "email_personal": self.email_personal,
-        "fecha_ingreso": self.fecha_ingreso,
-        "fecha_salida": self.fecha_salida,
-        "grupo_actual": self.grupo_actual,
-        "curso_academico": self.curso_academico
-    }
+    def to_dict(self) -> dict:
+        """Convierte el objeto en un diccionario."""
+        return {
+            "id_persona": self.id_persona,
+            "nombre": self.nombre,
+            "apellidos": self.apellidos,
+            "telefono": self.telefono,
+            "email_corporativo": self.email_corporativo,
+            "email_personal": self.email_personal,
+            "fecha_ingreso": self.fecha_ingreso,
+            "fecha_salida": self.fecha_salida,
+            "grupo_actual": self.grupo_actual,
+            "curso_academico": self.curso_academico
+        }
+
 
 # -- CLASE PROFESOR --
-
 class Profesor(Persona):
-    def __init__(self, id_persona: str, nombre: str, apellidos: str, telefono: str, email_corporativo: str, email_personal: str, fecha_ingreso: date, curso_academico: date, asignaturas_impartidas: list[str], fecha_salida: date | None = None) -> None:
+    def __init__(self, id_persona: str, nombre: str, apellidos: str, telefono: str, email_corporativo: str, email_personal: str, fecha_ingreso: date, curso_academico: str, asignaturas_impartidas: list[str], fecha_salida: date | None = None) -> None:
         super().__init__(id_persona, nombre, apellidos, telefono, email_corporativo, email_personal, fecha_ingreso, fecha_salida)
-
         self.curso_academico = curso_academico
         self.asignaturas_impartidas = asignaturas_impartidas
 
-
-    @abstractmethod
     def to_dict(self) -> dict:
-        """Convierte el objeto alumno en un diccionario."""
+        """Convierte el objeto en un diccionario."""
         return {
             "id_persona": self.id_persona,
             "nombre": self.nombre,
@@ -100,17 +96,16 @@ class Profesor(Persona):
             "asignaturas_impartidas": self.asignaturas_impartidas
         }
 
-# -- CLASE PERSONALCENTRO --
 
+# -- CLASE PERSONALCENTRO --
 class PersonalCentro(Persona):
     def __init__(self, id_persona: str, nombre: str, apellidos: str, telefono: str, email_corporativo: str, email_personal: str, fecha_ingreso: date,turno: str, fecha_salida: date | None = None) -> None:
         super().__init__(id_persona, nombre, apellidos, telefono, email_corporativo, email_personal, fecha_ingreso, fecha_salida)
-
-        self.turno = turno
+        self.cambiar_turno(turno)
 
     @abstractmethod
     def to_dict(self) -> dict:
-        """Convierte el objeto alumno en un diccionario."""
+        """Convierte el objeto en un diccionario."""
         return {
             "id_persona": self.id_persona,
             "nombre": self.nombre,
@@ -123,38 +118,34 @@ class PersonalCentro(Persona):
             "turno": self.turno
         }
 
-    def cambiar_turno(self, turno) -> None:
+    def cambiar_turno(self, turno: str) -> None:
         if turno not in TURNOS:
-            raise ValueError("Turno no valido")
-        
+            raise ValueError("Turno no válido")
         self.turno = turno
 
-# -- CLASE CONSERJE  --
 
-class conserje(PersonalCentro):
+# -- CLASE CONSERJE  --
+class Conserje(PersonalCentro):
     def __init__(self, id_persona: str, nombre: str, apellidos: str, telefono: str, email_corporativo: str, email_personal: str, fecha_ingreso: date, turno: str, fecha_salida: date | None = None) -> None:
         super().__init__(id_persona, nombre, apellidos, telefono, email_corporativo, email_personal, fecha_ingreso, turno, fecha_salida)
 
-    @abstractmethod
     def to_dict(self) -> dict:
         return super().to_dict()
 
+
 # -- CLASE PERSONALLIMPIEZA --
-class personalLimpieza(PersonalCentro):
-    def __init__(self, id_persona: str, nombre: str, apellidos: str, telefono: str, email_corporativo: str, email_personal: str, fecha_ingreso: date, turno: str,zona_asignada: str, fecha_salida: date | None = None) -> None:
+class PersonalLimpieza(PersonalCentro):
+    def __init__(self, id_persona: str, nombre: str, apellidos: str, telefono: str, email_corporativo: str, email_personal: str, fecha_ingreso: date, turno: str, zona_asignada: str, fecha_salida: date | None = None) -> None:
         super().__init__(id_persona, nombre, apellidos, telefono, email_corporativo, email_personal, fecha_ingreso, turno, fecha_salida)
+        self.cambiar_zona(zona_asignada)
 
-        self.zona_asignada = zona_asignada
-
-    def cambiar_zona(self, zona) -> None:
+    def cambiar_zona(self, zona: str) -> None:
         if zona not in ZONAS:
-            raise ValueError("Zona no valida")
+            raise ValueError("Zona no válida")
         self.zona_asignada = zona
 
-
-    @abstractmethod
     def to_dict(self) -> dict:
-        """Convierte el objeto alumno en un diccionario."""
+        """Convierte el objeto en un diccionario."""
         return {
             "id_persona": self.id_persona,
             "nombre": self.nombre,
@@ -167,3 +158,72 @@ class personalLimpieza(PersonalCentro):
             "turno": self.turno,
             "zona_asignada": self.zona_asignada
         }
+
+
+# -- CLASE ASIGNATURA --
+class Asignatura:
+    def __init__(self, id_asignatura: str, nombre: str, grupo: str, id_profesor_asignado: str | None = None) -> None:
+        self.id_asignatura = id_asignatura
+        self.nombre = nombre
+        self.grupo = grupo
+        self.id_profesor_asignado = id_profesor_asignado
+
+    def to_dict(self) -> dict:
+        return {
+            "id_asignatura": self.id_asignatura,
+            "nombre": self.nombre,
+            "grupo": self.grupo,
+            "id_profesor_asignado": self.id_profesor_asignado
+        }
+
+
+class Nota:
+    def __init__(self, curso_academico: str, id_alumno: str, grupo: str, id_asignatura: str, trimestre_1: float | None = None, trimestre_2: float | None = None, evaluacion_final_1: float | None = None, evaluacion_final_2: float | None = None) -> None:
+        self.curso_academico = curso_academico
+        self.id_alumno = id_alumno
+        self.grupo = grupo
+        self.id_asignatura = id_asignatura
+        self.trimestre_1 = trimestre_1
+        self.trimestre_2 = trimestre_2
+        self.evaluacion_final_1 = evaluacion_final_1
+        self.evaluacion_final_2 = evaluacion_final_2
+
+    def to_dict(self) -> dict:
+        return {
+            "curso_academico": self.curso_academico,
+            "id_alumno": self.id_alumno,
+            "grupo": self.grupo,
+            "id_asignatura": self.id_asignatura,
+            "trimestre_1": self.trimestre_1,
+            "trimestre_2": self.trimestre_2,
+            "evaluacion_final_1": self.evaluacion_final_1,
+            "evaluacion_final_2": self.evaluacion_final_2
+        }
+
+
+class GestorInstituto:
+    def __init__(self, file_path: Path) -> None:
+        self.file_path = file_path
+        self.alumnos: list[Alumno] = []
+        self.profesores: list[Profesor] = []
+        self.conserjes: list[Conserje] = []
+        self.limpieza: list[PersonalLimpieza] = []
+        self.asignaturas: list[Asignatura] = []
+        self.notas: list[Nota] = []
+
+    # Pendientes de implementar
+    def cargar_datos(self):
+        """Lee el Excel y convierte cada fila en un objeto."""
+        pass
+
+    def guardar_datos(self):
+        """Convierte los objetos en diccionarios y guarda las hojas del Excel."""
+        pass
+
+    def obtener_alertas_sistema(self):
+        """Comprueba el alumnado por grupo y la cobertura del personal."""
+        pass
+
+    def validar_requisitos_notas(self, grupo: str):
+        """Comprueba los alumnos activos y los profesores asignados al grupo."""
+        pass
