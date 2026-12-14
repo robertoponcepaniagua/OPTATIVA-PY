@@ -33,12 +33,12 @@ class Persona(ABC):
 
     @property
     def nombre_completo(self) -> str:
-        """Devuelve el nombre y los apellidos."""
+        """Devuelve el nombre y los apellidos"""
         return f"{self.nombre} {self.apellidos}"
 
     @property
     def es_activo(self) -> bool:
-        """Comprueba si la persona sigue activa en el centro."""
+        """Comprueba si la persona sigue activa en el centro"""
         return self.fecha_salida is None
 
     def dar_de_baja(self) -> None:
@@ -47,7 +47,7 @@ class Persona(ABC):
 
     @abstractmethod
     def to_dict(self) -> dict:
-        """Convierte los atributos de la persona en un diccionario."""
+        """Convierte los atributos de la persona en un diccionario"""
         pass
 
 
@@ -59,7 +59,7 @@ class Alumno(Persona):
         self.curso_academico = curso_academico
 
     def to_dict(self) -> dict:
-        """Convierte el objeto en un diccionario."""
+        """Convierte el objeto en un diccionario"""
         return {
             "id_persona": self.id_persona,
             "nombre": self.nombre,
@@ -82,7 +82,7 @@ class Profesor(Persona):
         self.asignaturas_impartidas = asignaturas_impartidas
 
     def to_dict(self) -> dict:
-        """Convierte el objeto en un diccionario."""
+        """Convierte el objeto en un diccionario"""
         return {
             "id_persona": self.id_persona,
             "nombre": self.nombre,
@@ -105,7 +105,7 @@ class PersonalCentro(Persona):
 
     @abstractmethod
     def to_dict(self) -> dict:
-        """Convierte el objeto en un diccionario."""
+        """Convierte el objeto en un diccionario"""
         return {
             "id_persona": self.id_persona,
             "nombre": self.nombre,
@@ -145,7 +145,7 @@ class PersonalLimpieza(PersonalCentro):
         self.zona_asignada = zona
 
     def to_dict(self) -> dict:
-        """Convierte el objeto en un diccionario."""
+        """Convierte el objeto en un diccionario"""
         return {
             "id_persona": self.id_persona,
             "nombre": self.nombre,
@@ -211,19 +211,86 @@ class GestorInstituto:
         self.asignaturas: list[Asignatura] = []
         self.notas: list[Nota] = []
 
-    # Pendientes de implementar
-    def cargar_datos(self):
-        """Lee el Excel y convierte cada fila en un objeto."""
-        pass
+def cargar_datos(self) -> None:
+    """Lee el Excel y convierte cada fila en un objeto."""
+
+    # Abrimos el archivo Excel
+    with pd.ExcelFile(self.file_path, engine="openpyxl") as excel:
+
+        # Obtenemos los nombres de las hojas
+        hojas = excel.sheet_names
+
+        # Recorremos todas las hojas
+        for hoja in hojas:
+
+            # Convertimos la hoja en un DataFrame
+            df = pd.read_excel(excel, sheet_name=hoja, dtype=object)
+
+            # Convertimos los valores vacíos en None
+            df = df.astype(object).where(pd.notna(df), None)
+
+            # Convertimos el DataFrame en una lista de diccionarios
+            datos = df.to_dict(orient="records")
+
+            # Recorremos cada fila de la hoja
+            for fila in datos:
+
+                # Convertimos las fechas de str a date
+                for campo in ("fecha_ingreso", "fecha_salida"):
+                    if isinstance(fila.get(campo), str):
+                        fila[campo] = date.fromisoformat(fila[campo])
+
+                # Creamos los objetos según la hoja
+                match hoja:
+                    case "Alumnos":
+                        alumno = Alumno(**fila)
+                        self.alumnos.append(alumno)
+
+                    case "Profesores":
+                        # Convertimos las asignaturas de str a list
+                        asignaturas = fila["asignaturas_impartidas"]
+
+                        if asignaturas:
+                            lista = []
+
+                            for asignatura in asignaturas.split(","):
+                                lista.append(asignatura.strip())
+
+                            fila["asignaturas_impartidas"] = lista
+                        else:
+                            fila["asignaturas_impartidas"] = []
+
+                        profesor = Profesor(**fila)
+                        self.profesores.append(profesor)
+
+                    case "Conserjeria":
+                        fila["email_corporativo"] = "N/A"
+                        conserje = Conserje(**fila)
+                        self.conserjes.append(conserje)
+
+                    case "Limpieza":
+                        fila["email_corporativo"] = "N/A"
+                        persona = PersonalLimpieza(**fila)
+                        self.limpieza.append(persona)
+
+                    case "Asignaturas":
+                        asignatura = Asignatura(**fila)
+                        self.asignaturas.append(asignatura)
+
+                    case "Notas":
+                        nota = Nota(**fila)
+                        self.notas.append(nota)
+
 
     def guardar_datos(self):
-        """Convierte los objetos en diccionarios y guarda las hojas del Excel."""
+        """Convierte los objetos en diccionarios y guarda las hojas del Excel"""
         pass
 
     def obtener_alertas_sistema(self):
-        """Comprueba el alumnado por grupo y la cobertura del personal."""
+        """Comprueba el alumnado por grupo y la cobertura del personal"""
         pass
 
     def validar_requisitos_notas(self, grupo: str):
-        """Comprueba los alumnos activos y los profesores asignados al grupo."""
+        """Comprueba los alumnos activos y los profesores asignados al grupo"""
         pass
+
