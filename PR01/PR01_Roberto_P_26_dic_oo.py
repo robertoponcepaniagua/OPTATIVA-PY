@@ -1,7 +1,7 @@
 # Roberto Ponce Paniagua - 26 Dic - VERSIÓN B - POO
 # --- Imports
 from abc import ABC, abstractmethod
-from datetime import date
+from datetime import date, datetime
 from pathlib import Path
 
 import pandas as pd
@@ -93,7 +93,7 @@ class Profesor(Persona):
             "fecha_ingreso": self.fecha_ingreso,
             "fecha_salida": self.fecha_salida,
             "curso_academico": self.curso_academico,
-            "asignaturas_impartidas": self.asignaturas_impartidas
+            "asignaturas_impartidas": ", ".join(self.asignaturas_impartidas)
         }
 
 
@@ -204,6 +204,7 @@ class Nota:
 class GestorInstituto:
     def __init__(self, file_path: Path) -> None:
         self.file_path = file_path
+        self.columnas = {}
         self.alumnos: list[Alumno] = []
         self.profesores: list[Profesor] = []
         self.conserjes: list[Conserje] = []
@@ -213,6 +214,11 @@ class GestorInstituto:
 
     def cargar_datos(self) -> None:
         """Lee el Excel y convierte cada fila en un objeto."""
+
+        # Creamos listas temporales para evitar duplicados al volver a cargar.
+        alumnos, profesores, conserjes = [], [], []
+        limpieza, asignaturas_centro, notas = [], [], []
+        columnas = {}
 
         # Abrimos el archivo Excel
         with pd.ExcelFile(self.file_path, engine="openpyxl") as excel:
@@ -224,27 +230,32 @@ class GestorInstituto:
             for hoja in hojas:
 
                 # Convertimos la hoja en un DataFrame
-                df = pd.read_excel(excel, sheet_name=hoja, dtype=object)
+                df = pd.read_excel(excel, sheet_name=hoja, dtype=object, keep_default_na=False)
+                columnas[hoja] = list(df.columns)
 
                 # Convertimos los valores vacíos en None
-                df = df.astype(object).where(pd.notna(df), None)
+                df = df.replace("", None)
 
                 # Convertimos el DataFrame en una lista de diccionarios
                 datos = df.to_dict(orient="records")
 
                 # Recorremos cada fila de la hoja
-                for fila in datos:
+                for registro in datos:
+                    fila = {str(clave): valor for clave, valor in registro.items()}
 
-                    # Convertimos las fechas de str a date
+                    # Convertimos las fechas de Excel o de texto a date
                     for campo in ("fecha_ingreso", "fecha_salida"):
-                        if isinstance(fila.get(campo), str):
-                            fila[campo] = date.fromisoformat(fila[campo])
+                        valor = fila.get(campo)
+                        if isinstance(valor, datetime):
+                            fila[campo] = valor.date()
+                        elif isinstance(valor, str):
+                            fila[campo] = date.fromisoformat(valor.strip())
 
                     # Creamos los objetos según la hoja
                     match hoja:
                         case "Alumnos":
                             alumno = Alumno(**fila)
-                            self.alumnos.append(alumno)
+                            alumnos.append(alumno)
 
                         case "Profesores":
                             # Convertimos las asignaturas de str a list
@@ -261,26 +272,34 @@ class GestorInstituto:
                                 fila["asignaturas_impartidas"] = []
 
                             profesor = Profesor(**fila)
-                            self.profesores.append(profesor)
+                            profesores.append(profesor)
 
                         case "Conserjeria":
-                            fila["email_corporativo"] = "N/A"
+                            fila["email_corporativo"] = fila.get("email_corporativo") or "N/A"
                             conserje = Conserje(**fila)
-                            self.conserjes.append(conserje)
+                            conserjes.append(conserje)
 
                         case "Limpieza":
-                            fila["email_corporativo"] = "N/A"
+                            fila["email_corporativo"] = fila.get("email_corporativo") or "N/A"
                             persona = PersonalLimpieza(**fila)
-                            self.limpieza.append(persona)
+                            limpieza.append(persona)
 
                         case "Asignaturas":
                             asignatura = Asignatura(**fila)
-                            self.asignaturas.append(asignatura)
+                            asignaturas_centro.append(asignatura)
 
                         case "Notas":
                             nota = Nota(**fila)
-                            self.notas.append(nota)
+                            notas.append(nota)
 
+        # Actualizamos los datos solo si la lectura completa ha ido bien.
+        self.columnas = columnas
+        self.alumnos = alumnos
+        self.profesores = profesores
+        self.conserjes = conserjes
+        self.limpieza = limpieza
+        self.asignaturas = asignaturas_centro
+        self.notas = notas
 
     def guardar_datos(self) -> None:
         """Convierte los objetos en diccionarios y guarda las hojas del Excel."""
@@ -308,100 +327,105 @@ class GestorInstituto:
                     filas.append(objeto.to_dict())
 
                 # Convertimos la lista de diccionarios en un DataFrame
-                df = pd.DataFrame(filas)
+                df = pd.DataFrame(filas, columns=self.columnas.get(nombre_hoja))
 
                 # Guardamos cada DataFrame en su correspondiente hoja
                 df.to_excel(escritor, sheet_name=nombre_hoja, index=False)
 
-    def obtener_alertas_sistema(self):
-        """Comprueba el alumnado por grupo y la cobertura del personal"""
+    def contar_alumnos_activos(self, grupo: str) -> int:
+        """Cuenta los alumnos activos de un grupo."""
+        cantidad = 0
+        for alumno in self.alumnos:
+            if alumno.es_activo and alumno.grupo_actual == grupo:
+                cantidad += 1
+        return cantidad
 
-        # Posibles Alertas Dinámicas del Sistema:ç
-        # ---
-
-        # 1. Falta personal de conserjería (Si hay menos de 4 conserjes activos).
-
-        # 2. Reparto de turnos de conserjería incorrecto (Si no hay exactamente 2 en Mañana y 
-        # 2 en Tarde).
-
-        # 3. Falta personal de limpieza (Si hay menos de 6 personas de limpieza activas).
-
-        # 4. Reparto de turnos del personal de limpieza incorrecto (Si hay 6 personas pero el 
-        # total en Mañana es != 3 o Tarde != 3).
-
-        # 5. Zonas asignadas al personal limpieza mal repartidos (Si alguna combinación de 
-        # Planta + Turno queda descubierta
-
+    def obtener_alertas_sistema(self) -> list[str]:
+        """Comprueba el alumnado y la cobertura del personal activo."""
         alertas = []
 
-        # -- ALUMNOS --
-        
-        contador_alumnos = {}
-
+        # Alumnos
         for grupo in GRUPOS_VALIDOS:
-            contador_alumnos[grupo] = 0
-            for alumno in self.alumnos:
-                if alumno.es_activo and alumno.grupo_actual == grupo:
-                        contador_alumnos[grupo] += 1
-
-        for grupo, cantidad in contador_alumnos.items():
+            cantidad = self.contar_alumnos_activos(grupo)
             if cantidad < 10:
-                alertas.append(f"Faltan alumnos en {grupo} (Actual: {cantidad} / Mínimo: 10)")
+                alertas.append(f"Faltan alumnos en {grupo} (actual: {cantidad}, mínimo: 10).")
             elif cantidad > 20:
-                alertas.append(f"Sobran alumnos en {grupo} (Actual: {cantidad} / Máximo: 20)")
-        
-        # -- CONSERJERIA --
+                alertas.append(f"Sobran alumnos en {grupo} (actual: {cantidad}, máximo: 20).")
 
+        # Preparamos los contadores de ambos servicios.
         turnos_conserjeria = {}
-        contador_consejero = 0
-
-        for turnos in TURNOS:
-            turnos_conserjeria[turnos] = 0
-
-        for consejero in self.conserjes:
-            turnos_conserjeria[consejero.turno] += 1
-
-        if turnos_conserjeria["Mañana"] != 2 or turnos_conserjeria["Tarde"] != 2:
-            alertas.append(f"Reparto de turnos de conserjería incorrecto (Mañana: {turnos_conserjeria["Mañana"]} de 2 | Tarde: {turnos_conserjeria["Tarde"]} de 2)")
-
-        for consejero in self.conserjes:
-            if consejero.es_activo:
-                contador_consejero += 1
-
-        if contador_consejero < 4:
-            alertas.append(f"Falta personal de conserjería: {contador_consejero} min: 4")
-
-        # -- LIMPIEZA --
-        contador_limpieza = 0
         turnos_limpieza = {}
+        zonas_asignadas = {}
+        for turno in TURNOS:
+            turnos_conserjeria[turno] = 0
+            turnos_limpieza[turno] = 0
+            for zona in ZONAS:
+                zonas_asignadas[(zona, turno)] = 0
 
+        # Conserjería
+        for conserje in self.conserjes:
+            if conserje.es_activo:
+                turnos_conserjeria[conserje.turno] += 1
+
+        total = sum(turnos_conserjeria.values())
+        if total < 4:
+            alertas.append(f"Falta personal de conserjería (actual: {total} de 4).")
+
+        for turno, cantidad in turnos_conserjeria.items():
+            if cantidad != 2:
+                alertas.append(f"Conserjería ({turno}): hay {cantidad}, se necesitan 2.")
+
+        # Limpieza: contamos el turno y la zona en el mismo recorrido.
         for persona in self.limpieza:
             if persona.es_activo:
-                contador_limpieza += 1
+                turnos_limpieza[persona.turno] += 1
+                zonas_asignadas[(persona.zona_asignada, persona.turno)] += 1
 
-        if contador_limpieza < 6:
-            alertas.append(f"Falta personal de limpieza (Actual {contador_limpieza} Min: 6)")
+        total = sum(turnos_limpieza.values())
+        if total < 6:
+            alertas.append(f"Falta personal de limpieza (actual: {total} de 6).")
+        elif total > 6:
+            alertas.append(f"Hay {total} personas de limpieza y se necesitan 6.")
+        else:
+            for turno, cantidad in turnos_limpieza.items():
+                if cantidad != 3:
+                    alertas.append("Reparto de turnos de limpieza incorrecto.")
+                    break
 
-        for turnos in TURNOS:
-            turnos_limpieza[turnos] = 0        
-        
-        for persona in self.limpieza:
-            if persona.turno == "Mañana":
-                turnos_limpieza["Mañana"] += 1
-            elif persona.turno == "Tarde":
-                turnos_limpieza["Tarde"] += 1
+        for (zona, turno), cantidad in zonas_asignadas.items():
+            if cantidad == 0:
+                alertas.append(f"Falta personal de limpieza en {zona} ({turno}).")
+            elif cantidad > 1:
+                alertas.append(f"Hay {cantidad} personas de limpieza en {zona} ({turno}).")
 
-        total_turnos_limpieza = turnos_limpieza["Mañana"] + turnos_limpieza["Tarde"]
+        return alertas
 
-        if total_turnos_limpieza == 6:
-            if turnos_limpieza["Mañana"] != 3 or turnos_limpieza["Tarde"] != 3:
-                alertas.append("Reparto de turnos de limpieza incorrecto.")
+    def validar_requisitos_notas(self, grupo: str) -> bool:
+        """Exige de 10 a 20 alumnos activos y profesor en las 8 asignaturas."""
+        if grupo not in GRUPOS_VALIDOS:
+            return False
 
-        # -- Zonas Asignadas --
+        cantidad = self.contar_alumnos_activos(grupo)
+        if not 10 <= cantidad <= 20:
+            return False
 
-        
+        materias = set()
+        for asignatura in self.asignaturas:
+            if asignatura.grupo == grupo:
+                if not asignatura.id_profesor_asignado:
+                    return False
+                materias.add(asignatura.id_asignatura)
 
-    def validar_requisitos_notas(self, grupo: str):
-        """Comprueba los alumnos activos y los profesores asignados al grupo"""
-        pass
+        return len(materias) == 8
 
+
+if __name__ == "__main__":
+    # Prueba de lectura. El menú se implementará después.
+    gestor = GestorInstituto(ARCHIVO_ENTRADA)
+    gestor.cargar_datos()
+    print("ESTADO DEL CENTRO")
+    alertas = gestor.obtener_alertas_sistema()
+    for alerta in alertas:
+        print("-", alerta)
+    if not alertas:
+        print("Sin alertas.")
