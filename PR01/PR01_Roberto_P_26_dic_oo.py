@@ -211,84 +211,195 @@ class GestorInstituto:
         self.asignaturas: list[Asignatura] = []
         self.notas: list[Nota] = []
 
-def cargar_datos(self) -> None:
-    """Lee el Excel y convierte cada fila en un objeto."""
+    def cargar_datos(self) -> None:
+        """Lee el Excel y convierte cada fila en un objeto."""
 
-    # Abrimos el archivo Excel
-    with pd.ExcelFile(self.file_path, engine="openpyxl") as excel:
+        # Abrimos el archivo Excel
+        with pd.ExcelFile(self.file_path, engine="openpyxl") as excel:
 
-        # Obtenemos los nombres de las hojas
-        hojas = excel.sheet_names
+            # Obtenemos los nombres de las hojas
+            hojas = excel.sheet_names
 
-        # Recorremos todas las hojas
-        for hoja in hojas:
+            # Recorremos todas las hojas
+            for hoja in hojas:
 
-            # Convertimos la hoja en un DataFrame
-            df = pd.read_excel(excel, sheet_name=hoja, dtype=object)
+                # Convertimos la hoja en un DataFrame
+                df = pd.read_excel(excel, sheet_name=hoja, dtype=object)
 
-            # Convertimos los valores vacíos en None
-            df = df.astype(object).where(pd.notna(df), None)
+                # Convertimos los valores vacíos en None
+                df = df.astype(object).where(pd.notna(df), None)
 
-            # Convertimos el DataFrame en una lista de diccionarios
-            datos = df.to_dict(orient="records")
+                # Convertimos el DataFrame en una lista de diccionarios
+                datos = df.to_dict(orient="records")
 
-            # Recorremos cada fila de la hoja
-            for fila in datos:
+                # Recorremos cada fila de la hoja
+                for fila in datos:
 
-                # Convertimos las fechas de str a date
-                for campo in ("fecha_ingreso", "fecha_salida"):
-                    if isinstance(fila.get(campo), str):
-                        fila[campo] = date.fromisoformat(fila[campo])
+                    # Convertimos las fechas de str a date
+                    for campo in ("fecha_ingreso", "fecha_salida"):
+                        if isinstance(fila.get(campo), str):
+                            fila[campo] = date.fromisoformat(fila[campo])
 
-                # Creamos los objetos según la hoja
-                match hoja:
-                    case "Alumnos":
-                        alumno = Alumno(**fila)
-                        self.alumnos.append(alumno)
+                    # Creamos los objetos según la hoja
+                    match hoja:
+                        case "Alumnos":
+                            alumno = Alumno(**fila)
+                            self.alumnos.append(alumno)
 
-                    case "Profesores":
-                        # Convertimos las asignaturas de str a list
-                        asignaturas = fila["asignaturas_impartidas"]
+                        case "Profesores":
+                            # Convertimos las asignaturas de str a list
+                            asignaturas = fila["asignaturas_impartidas"]
 
-                        if asignaturas:
-                            lista = []
+                            if asignaturas:
+                                lista = []
 
-                            for asignatura in asignaturas.split(","):
-                                lista.append(asignatura.strip())
+                                for asignatura in asignaturas.split(","):
+                                    lista.append(asignatura.strip())
 
-                            fila["asignaturas_impartidas"] = lista
-                        else:
-                            fila["asignaturas_impartidas"] = []
+                                fila["asignaturas_impartidas"] = lista
+                            else:
+                                fila["asignaturas_impartidas"] = []
 
-                        profesor = Profesor(**fila)
-                        self.profesores.append(profesor)
+                            profesor = Profesor(**fila)
+                            self.profesores.append(profesor)
 
-                    case "Conserjeria":
-                        fila["email_corporativo"] = "N/A"
-                        conserje = Conserje(**fila)
-                        self.conserjes.append(conserje)
+                        case "Conserjeria":
+                            fila["email_corporativo"] = "N/A"
+                            conserje = Conserje(**fila)
+                            self.conserjes.append(conserje)
 
-                    case "Limpieza":
-                        fila["email_corporativo"] = "N/A"
-                        persona = PersonalLimpieza(**fila)
-                        self.limpieza.append(persona)
+                        case "Limpieza":
+                            fila["email_corporativo"] = "N/A"
+                            persona = PersonalLimpieza(**fila)
+                            self.limpieza.append(persona)
 
-                    case "Asignaturas":
-                        asignatura = Asignatura(**fila)
-                        self.asignaturas.append(asignatura)
+                        case "Asignaturas":
+                            asignatura = Asignatura(**fila)
+                            self.asignaturas.append(asignatura)
 
-                    case "Notas":
-                        nota = Nota(**fila)
-                        self.notas.append(nota)
+                        case "Notas":
+                            nota = Nota(**fila)
+                            self.notas.append(nota)
 
 
-    def guardar_datos(self):
-        """Convierte los objetos en diccionarios y guarda las hojas del Excel"""
-        pass
+    def guardar_datos(self) -> None:
+        """Convierte los objetos en diccionarios y guarda las hojas del Excel."""
+
+        hojas = {
+            "Alumnos": self.alumnos,
+            "Profesores": self.profesores,
+            "Conserjeria": self.conserjes,
+            "Limpieza": self.limpieza,
+            "Asignaturas": self.asignaturas,
+            "Notas": self.notas
+        }
+
+        # Abrimos el archivo de salida para escribir
+        with pd.ExcelWriter(ARCHIVO_SALIDA, engine="openpyxl") as escritor:
+
+            # Recorremos el nombre de cada hoja y su lista de objetos
+            for nombre_hoja, objetos in hojas.items():
+
+                # Reiniciamos la lista para cada hoja
+                filas = []
+
+                # Convertimos cada objeto en un diccionario
+                for objeto in objetos:
+                    filas.append(objeto.to_dict())
+
+                # Convertimos la lista de diccionarios en un DataFrame
+                df = pd.DataFrame(filas)
+
+                # Guardamos cada DataFrame en su correspondiente hoja
+                df.to_excel(escritor, sheet_name=nombre_hoja, index=False)
 
     def obtener_alertas_sistema(self):
         """Comprueba el alumnado por grupo y la cobertura del personal"""
-        pass
+
+        # Posibles Alertas Dinámicas del Sistema:ç
+        # ---
+
+        # 1. Falta personal de conserjería (Si hay menos de 4 conserjes activos).
+
+        # 2. Reparto de turnos de conserjería incorrecto (Si no hay exactamente 2 en Mañana y 
+        # 2 en Tarde).
+
+        # 3. Falta personal de limpieza (Si hay menos de 6 personas de limpieza activas).
+
+        # 4. Reparto de turnos del personal de limpieza incorrecto (Si hay 6 personas pero el 
+        # total en Mañana es != 3 o Tarde != 3).
+
+        # 5. Zonas asignadas al personal limpieza mal repartidos (Si alguna combinación de 
+        # Planta + Turno queda descubierta
+
+        alertas = []
+
+        # -- ALUMNOS --
+        
+        contador_alumnos = {}
+
+        for grupo in GRUPOS_VALIDOS:
+            contador_alumnos[grupo] = 0
+            for alumno in self.alumnos:
+                if alumno.es_activo and alumno.grupo_actual == grupo:
+                        contador_alumnos[grupo] += 1
+
+        for grupo, cantidad in contador_alumnos.items():
+            if cantidad < 10:
+                alertas.append(f"Faltan alumnos en {grupo} (Actual: {cantidad} / Mínimo: 10)")
+            elif cantidad > 20:
+                alertas.append(f"Sobran alumnos en {grupo} (Actual: {cantidad} / Máximo: 20)")
+        
+        # -- CONSERJERIA --
+
+        turnos_conserjeria = {}
+        contador_consejero = 0
+
+        for turnos in TURNOS:
+            turnos_conserjeria[turnos] = 0
+
+        for consejero in self.conserjes:
+            turnos_conserjeria[consejero.turno] += 1
+
+        if turnos_conserjeria["Mañana"] != 2 or turnos_conserjeria["Tarde"] != 2:
+            alertas.append(f"Reparto de turnos de conserjería incorrecto (Mañana: {turnos_conserjeria["Mañana"]} de 2 | Tarde: {turnos_conserjeria["Tarde"]} de 2)")
+
+        for consejero in self.conserjes:
+            if consejero.es_activo:
+                contador_consejero += 1
+
+        if contador_consejero < 4:
+            alertas.append(f"Falta personal de conserjería: {contador_consejero} min: 4")
+
+        # -- LIMPIEZA --
+        contador_limpieza = 0
+        turnos_limpieza = {}
+
+        for persona in self.limpieza:
+            if persona.es_activo:
+                contador_limpieza += 1
+
+        if contador_limpieza < 6:
+            alertas.append(f"Falta personal de limpieza (Actual {contador_limpieza} Min: 6)")
+
+        for turnos in TURNOS:
+            turnos_limpieza[turnos] = 0        
+        
+        for persona in self.limpieza:
+            if persona.turno == "Mañana":
+                turnos_limpieza["Mañana"] += 1
+            elif persona.turno == "Tarde":
+                turnos_limpieza["Tarde"] += 1
+
+        total_turnos_limpieza = turnos_limpieza["Mañana"] + turnos_limpieza["Tarde"]
+
+        if total_turnos_limpieza == 6:
+            if turnos_limpieza["Mañana"] != 3 or turnos_limpieza["Tarde"] != 3:
+                alertas.append("Reparto de turnos de limpieza incorrecto.")
+
+        # -- Zonas Asignadas --
+
+        
 
     def validar_requisitos_notas(self, grupo: str):
         """Comprueba los alumnos activos y los profesores asignados al grupo"""
