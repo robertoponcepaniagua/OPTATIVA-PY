@@ -418,14 +418,174 @@ class GestorInstituto:
 
         return len(materias) == 8
 
+# ------------------FUNCIONES AUX---------------------
+def generar_id(personas: list[Persona], prefijo: str) -> str:
+    """Genera un id dependiendo del tipo de la clase"""
+    id_max = 0
+
+    for persona in personas:
+        # tengo que quitar el prefijo de alu y convertir la parte númerica en un número y después compararlo con el max
+        id_persona = int(persona.id_persona.removeprefix(prefijo))
+        id_max = max(id_max, id_persona)
+
+    id_max += 1
+    id_generado = f"{prefijo}{id_max:03d}"
+    return id_generado
+
+
+def generar_correo(identificador: str, nombre: str = "", apellidos: str = "") -> str:
+    """Genera el correo corporativo según el identificador."""
+
+    identificador = identificador.strip().upper()
+
+    if identificador.startswith("ALU"):
+        return f"al{identificador.removeprefix('ALU')}@g.educaand.es"
+
+    if identificador.startswith("PROF"):
+        if not nombre.strip() or not apellidos.strip():
+            raise ValueError("El profesor necesita nombre y apellidos")
+
+        return f"{nombre.strip()[0].lower()}{apellidos.split()[0].lower()}@g.educaand.es"
+
+    return "N/A"
+    
+# -----------------FUNCIONES DEL MENÚ----------------
+
+def alta_alumno() -> None:
+    """solicita los datos del alumno, genera su correo corporativo, crea su objeto y genera automáticamente las ocho filas de notas vacías para sus asignaturas"""
+
+
+# ---------------- MENÚ PRINCIPAL ----------------
+
+def menu_principal() -> None:
+    """Inicializa el gestor y muestra el menú principal."""
+
+    # Creamos el objeto gestor
+    gestor = GestorInstituto(ARCHIVO_ENTRADA)
+
+    # Cargamos los datos del Excel una sola vez
+    gestor.cargar_datos()
+
+    while True:
+
+        # Comprobamos el estado del centro
+        print("\n========== ESTADO DEL CENTRO ==========")
+
+        alertas = gestor.obtener_alertas_sistema()
+
+        if alertas:
+            for alerta in alertas:
+                print(f"- {alerta}")
+        else:
+            print("Todo está correcto.")
+
+        # Mostramos las opciones del menú
+        print("\n========== MENÚ PRINCIPAL ==========")
+
+        print("\n--- GESTIÓN DE PERSONAS (ALTAS) ---")
+        print("1. Alta de alumno")
+        print("2. Alta de profesor")
+        print("3. Alta de conserje")
+        print("4. Alta de personal de limpieza")
+
+        print("\n--- GESTIÓN DE BAJAS ---")
+        print("5. Baja de alumno")
+        print("6. Baja de profesor")
+        print("7. Baja de conserje")
+        print("8. Baja de personal de limpieza")
+
+        print("\n--- GESTIÓN DE INFRAESTRUCTURA Y TURNOS ---")
+        print("9. Cambiar turno")
+        print("10. Cambiar zona asignada")
+
+        print("\n--- GESTIÓN ACADÉMICA Y CALIFICACIONES ---")
+        print("11. Asignar profesor a una asignatura")
+        print("12. Introducir o modificar nota individual")
+        print("13. Introducción masiva de notas por grupo")
+        print("14. Imprimir expediente de alumno")
+
+        print("\n--- ALMACENAMIENTO Y SALIDA ---")
+        print("15. Guardar cambios y salir")
+
+        # Validamos que la opción sea un número entero
+        try:
+            opcion = int(input("\nElige una opción: "))
+        except ValueError:
+            print("Debes introducir un número entero.")
+            continue
+
+        # Ejecutamos la opción seleccionada
+        match opcion:
+            case 1:
+                # Alta de alumno
+                pass
+
+            case 2:
+                # Alta de profesor
+                pass
+
+            case 3:
+                # Alta de conserje
+                pass
+
+            case 4:
+                # Alta de personal de limpieza
+                pass
+
+            case 5:
+                # Baja de alumno
+                pass
+
+            case 6:
+                # Baja de profesor
+                pass
+
+            case 7:
+                # Baja de conserje
+                pass
+
+            case 8:
+                # Baja de personal de limpieza
+                pass
+
+            case 9:
+                # Cambiar turno
+                pass
+
+            case 10:
+                # Cambiar zona asignada
+                pass
+
+            case 11:
+                # Asignar profesor a una asignatura
+                pass
+
+            case 12:
+                # Introducir o modificar nota individual
+                pass
+
+            case 13:
+                # Introducción masiva de notas
+                pass
+
+            case 14:
+                # Imprimir expediente de alumno
+                pass
+
+            case 15:
+                # Guardar cambios y salir
+                try:
+                    gestor.guardar_datos()
+                    print("Cambios guardados correctamente.")
+                    return
+                except OSError as error:
+                    print(f"Error al guardar los datos: {error}")
+
+            case _:
+                print("Opción incorrecta. Introduce un número del 1 al 15.")
+
+
+# ---------------- EJECUCIÓN DEL PROGRAMA ----------------
 
 if __name__ == "__main__":
-    # Prueba de lectura. El menú se implementará después.
-    gestor = GestorInstituto(ARCHIVO_ENTRADA)
-    gestor.cargar_datos()
-    print("ESTADO DEL CENTRO")
-    alertas = gestor.obtener_alertas_sistema()
-    for alerta in alertas:
-        print("-", alerta)
-    if not alertas:
-        print("Sin alertas.")
+    menu_principal()
