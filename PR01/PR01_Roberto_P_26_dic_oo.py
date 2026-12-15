@@ -419,7 +419,7 @@ class GestorInstituto:
         return len(materias) == 8
 
 # ------------------FUNCIONES AUX---------------------
-def generar_id(personas: list[Persona], prefijo: str) -> str:
+def generar_id(personas: list, prefijo: str) -> str:
     """Genera un id dependiendo del tipo de la clase"""
     id_max = 0
 
@@ -448,11 +448,102 @@ def generar_correo(identificador: str, nombre: str = "", apellidos: str = "") ->
         return f"{nombre.strip()[0].lower()}{apellidos.split()[0].lower()}@g.educaand.es"
 
     return "N/A"
+
+def pedir_datos_personales() -> dict:
+    """Solicita los datos personales"""
+
+    nombre = input("Nombre: ").strip()
+    apellidos = input("Apellidos: ").strip()
+    telefono = input("Teléfono: ").strip()
+    email_personal = input("Correo personal: ").strip()
+
+    return {
+        "nombre": nombre,
+        "apellidos": apellidos,
+        "telefono": telefono,
+        "email_personal": email_personal,
+        "fecha_ingreso": date.today(),
+        "fecha_salida": None
+    }
+
+def pedir_grupo() -> str:
+    while True:
+        for indice, grupo in enumerate(GRUPOS_VALIDOS):
+            print(f"- {indice} | {grupo}")
+
+        option = int(input("Elige un grupo: "))
+
+        if GRUPOS_VALIDOS[option]:
+            return GRUPOS_VALIDOS[indice]
+
+def pedir_turno() -> str:
+    while True:
+        for indice, turno in enumerate(TURNOS):
+            print(f"- {indice} | {turno}")
+
+        option = int(input("Elige un turno: "))
+        
+        if TURNOS[option]:
+            return TURNOS[option]
+
+def pedir_zona() -> str:
+    while True:
+        for indice, zona in enumerate(ZONAS):
+            print(f"- {indice} | {zona}")
+
+        option = int(input("Elige una zona: "))
+
+        if ZONAS[option]:
+            return ZONAS[option]
+
+def matricular_alumno(gestor: GestorInstituto, alumno: Alumno) -> None:
+    """Genera las ocho notas vacías del alumno según su grupo."""
+
+    asignaturas_alumno: list[Asignatura] = []
+
+    for asignatura in gestor.asignaturas:
+        if asignatura.grupo == alumno.grupo_actual:
+            asignaturas_alumno.append(asignatura)
+
+    for asignatura in asignaturas_alumno:
+        gestor.notas.append(Nota(CURSO, alumno.id_persona, alumno.grupo_actual, asignatura.id_asignatura))
     
 # -----------------FUNCIONES DEL MENÚ----------------
 
-def alta_alumno() -> None:
+def alta_alumno(gestor: GestorInstituto) -> Alumno:
     """solicita los datos del alumno, genera su correo corporativo, crea su objeto y genera automáticamente las ocho filas de notas vacías para sus asignaturas"""
+    datos_personales = pedir_datos_personales()
+    id = generar_id(gestor.alumnos, "ALU")
+    correo = generar_correo(id, datos_personales["nombre"], datos_personales["appellidos"])
+    grupo = pedir_grupo()
+
+    return Alumno(id, datos_personales["nombre"], datos_personales["apellidos"], datos_personales["telefono"], correo,datos_personales["email_personal"], datos_personales["fecha_ingreso"],grupo,CURSO, datos_personales["fecha_salida"])
+
+def alta_profesor(gestor: GestorInstituto) -> Profesor:
+    """solicita los datos del docente, genera su correo corporativo y registra el objeto Profesor"""
+    datos_personales = pedir_datos_personales()
+    id = generar_id(gestor.profesores, "PROF")
+    correo = generar_correo(id, datos_personales["nombre"], datos_personales["apellidos"])
+
+    return Profesor(id, datos_personales["nombre"], datos_personales["apellidos"],datos_personales["telefono"], correo, datos_personales["email_personal"], datos_personales["fecha_ingreso"], CURSO, [], datos_personales["fecha_salida"])
+
+def alta_conserje(gestor: GestorInstituto) -> Conserje:
+    """registra el objeto Conserje asignándole turno inicial"""
+    datos_personales = pedir_datos_personales()
+    id = generar_id(gestor.conserjes, "CNS")
+    correo = generar_correo(id, datos_personales["nombre"], datos_personales["apellidos"])
+    turno = pedir_turno()
+    return Conserje(id, datos_personales["nombre"], datos_personales["apellidos"], datos_personales["telefono"], correo, datos_personales["email_personal"], datos_personales["fecha_ingreso"], turno,datos_personales["fecha_salida"])
+
+def alta_limpieza(gestor: GestorInstituto) -> PersonalLimpieza:
+    """registra el objeto PersonalLimpieza asignándole turno y zona inicial"""
+    datos_personales = pedir_datos_personales()
+    id = generar_id(gestor.limpieza, "LMP")
+    correo = generar_correo(id, datos_personales["nombre"], datos_personales["apellidos"])
+    turno = pedir_turno()
+    zona = pedir_zona()
+
+    return PersonalLimpieza(id, datos_personales["nombre"], datos_personales["apellidos"], datos_personales["telefono"], correo, datos_personales["email_personal"], datos_personales["fecha_ingreso"], turno, zona, datos_personales["fecha_salida"])
 
 
 # ---------------- MENÚ PRINCIPAL ----------------
@@ -518,19 +609,23 @@ def menu_principal() -> None:
         match opcion:
             case 1:
                 # Alta de alumno
-                pass
-
+                alumno = alta_alumno(gestor)
+                gestor.alumnos.append(alumno)
+                matricular_alumno(gestor, alumno)
             case 2:
                 # Alta de profesor
-                pass
+                profesor = alta_profesor(gestor)
+                gestor.profesores.append(profesor)
 
             case 3:
                 # Alta de conserje
-                pass
+                conserje = alta_conserje(gestor)
+                gestor.conserjes.append(conserje)
 
             case 4:
                 # Alta de personal de limpieza
-                pass
+                personal_limpieza = alta_limpieza(gestor)
+                gestor.limpieza.append(personal_limpieza)
 
             case 5:
                 # Baja de alumno
