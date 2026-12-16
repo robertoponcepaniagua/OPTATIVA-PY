@@ -48,7 +48,6 @@ class Persona(ABC):
     @abstractmethod
     def to_dict(self) -> dict:
         """Convierte los atributos de la persona en un diccionario"""
-        pass
 
 
 # -- CLASE ALUMNO --
@@ -482,7 +481,7 @@ def pedir_turno() -> str:
             print(f"- {indice} | {turno}")
 
         option = int(input("Elige un turno: "))
-        
+
         if TURNOS[option]:
             return TURNOS[option]
 
@@ -507,14 +506,14 @@ def matricular_alumno(gestor: GestorInstituto, alumno: Alumno) -> None:
 
     for asignatura in asignaturas_alumno:
         gestor.notas.append(Nota(CURSO, alumno.id_persona, alumno.grupo_actual, asignatura.id_asignatura))
-    
+
 # -----------------FUNCIONES DEL MENÚ----------------
 
 def alta_alumno(gestor: GestorInstituto) -> Alumno:
     """solicita los datos del alumno, genera su correo corporativo, crea su objeto y genera automáticamente las ocho filas de notas vacías para sus asignaturas"""
     datos_personales = pedir_datos_personales()
     id = generar_id(gestor.alumnos, "ALU")
-    correo = generar_correo(id, datos_personales["nombre"], datos_personales["appellidos"])
+    correo = generar_correo(id, datos_personales["nombre"], datos_personales["apellidos"])
     grupo = pedir_grupo()
 
     return Alumno(id, datos_personales["nombre"], datos_personales["apellidos"], datos_personales["telefono"], correo,datos_personales["email_personal"], datos_personales["fecha_ingreso"],grupo,CURSO, datos_personales["fecha_salida"])
@@ -545,6 +544,23 @@ def alta_limpieza(gestor: GestorInstituto) -> PersonalLimpieza:
 
     return PersonalLimpieza(id, datos_personales["nombre"], datos_personales["apellidos"], datos_personales["telefono"], correo, datos_personales["email_personal"], datos_personales["fecha_ingreso"], turno, zona, datos_personales["fecha_salida"])
 
+def dar_de_baja(personas: list[Persona] | list[Alumno] | list[Profesor] | list[Conserje] | list[PersonalLimpieza]) -> None:
+    """Busca una persona por su identificador y la da de baja."""
+    for persona in personas:
+        print(f" | {persona.id_persona} - {persona.nombre_completo}")
+
+    persona_elegida = input("Escribe el id de la persona que quieras dar de baja: ").strip().upper()
+
+    for persona in personas:
+        if persona.id_persona == persona_elegida:
+            if persona.es_activo:
+                persona.dar_de_baja()
+                print("Baja confirmada")
+            else:
+                print("Ya está de baja")
+            break
+    else:
+        print("Id no encontrado")
 
 # ---------------- MENÚ PRINCIPAL ----------------
 
@@ -629,19 +645,17 @@ def menu_principal() -> None:
 
             case 5:
                 # Baja de alumno
-                pass
-
+                dar_de_baja(gestor.alumnos)
             case 6:
                 # Baja de profesor
-                pass
-
+                dar_de_baja(gestor.profesores)
             case 7:
                 # Baja de conserje
-                pass
+                dar_de_baja(gestor.conserjes)
 
             case 8:
                 # Baja de personal de limpieza
-                pass
+                dar_de_baja(gestor.limpieza)
 
             case 9:
                 # Cambiar turno
