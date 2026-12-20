@@ -466,34 +466,28 @@ def pedir_datos_personales() -> dict:
     }
 
 def pedir_grupo() -> str:
+    return elegir_opcion(GRUPOS_VALIDOS, "Elige un grupo: ")
+
+def elegir_opcion(opciones: tuple[str, ...], mensaje: str) -> str:
+    for indice, valor in enumerate(opciones):
+        print(f"- {indice} | {valor}")
+
     while True:
-        for indice, grupo in enumerate(GRUPOS_VALIDOS):
-            print(f"- {indice} | {grupo}")
+        try:
+            indice = int(input(mensaje))
+        except ValueError:
+            print("Debes introducir un número entero.")
+            continue
 
-        option = int(input("Elige un grupo: "))
-
-        if GRUPOS_VALIDOS[option]:
-            return GRUPOS_VALIDOS[indice]
+        if 0 <= indice < len(opciones):
+            return opciones[indice]
+        print("Elige uno de los números de la lista.")
 
 def pedir_turno() -> str:
-    while True:
-        for indice, turno in enumerate(TURNOS):
-            print(f"- {indice} | {turno}")
-
-        option = int(input("Elige un turno: "))
-
-        if TURNOS[option]:
-            return TURNOS[option]
+    return elegir_opcion(TURNOS, "Elige un turno: ")
 
 def pedir_zona() -> str:
-    while True:
-        for indice, zona in enumerate(ZONAS):
-            print(f"- {indice} | {zona}")
-
-        option = int(input("Elige una zona: "))
-
-        if ZONAS[option]:
-            return ZONAS[option]
+    return elegir_opcion(ZONAS, "Elige una zona: ")
 
 def matricular_alumno(gestor: GestorInstituto, alumno: Alumno) -> None:
     """Genera las ocho notas vacías del alumno según su grupo."""
@@ -562,6 +556,49 @@ def dar_de_baja(personas: list[Persona] | list[Alumno] | list[Profesor] | list[C
     else:
         print("Id no encontrado")
 
+def cambiar_turno(gestor: GestorInstituto) -> None:
+    personal = [p for p in gestor.conserjes + gestor.limpieza if p.es_activo]
+    if not personal:
+        print("No hay personal activo de conserjería o limpieza.")
+        return
+
+    for persona in personal:
+        servicio = "Conserjería" if isinstance(persona, Conserje) else "Limpieza"
+        print(f"{persona.id_persona} | {persona.nombre_completo} | {servicio} | {persona.turno}")
+
+    identificador = input("ID del trabajador: ").strip().upper()
+    for persona in personal:
+        if persona.id_persona == identificador:
+            turno = pedir_turno()
+            if turno == persona.turno:
+                print("Ya tiene asignado ese turno.")
+                return
+            persona.cambiar_turno(turno)
+            print(f"Nuevo turno de {persona.nombre_completo}: {persona.turno}")
+            return
+    print("No hay personal activo con ese ID en conserjería o limpieza.")
+
+def cambiar_zona(gestor: GestorInstituto) -> None:
+    personal = [p for p in gestor.limpieza if p.es_activo]
+    if not personal:
+        print("No hay personal de limpieza activo.")
+        return
+
+    for persona in personal:
+        print(f"{persona.id_persona} | {persona.nombre_completo} | {persona.turno} | {persona.zona_asignada}")
+
+    identificador = input("ID del trabajador de limpieza: ").strip().upper()
+    for persona in personal:
+        if persona.id_persona == identificador:
+            zona = pedir_zona()
+            if zona == persona.zona_asignada:
+                print("Ya tiene asignada esa zona.")
+                return
+            persona.cambiar_zona(zona)
+            print(f"Nueva zona de {persona.nombre_completo}: {persona.zona_asignada}")
+            return
+    print("No hay personal de limpieza activo con ese ID.")
+
 # ---------------- MENÚ PRINCIPAL ----------------
 
 def menu_principal() -> None:
@@ -573,50 +610,57 @@ def menu_principal() -> None:
     # Cargamos los datos del Excel una sola vez
     gestor.cargar_datos()
 
-    while True:
+    separador = "===================================================================================================" 
+    titulo = "SISTEMA DE GESTIÓN ACADÉMICA - INSTITUTO DAW"
 
-        # Comprobamos el estado del centro
-        print("\n========== ESTADO DEL CENTRO ==========")
+    while True:
+        print(separador)
+        print(titulo.center(68))
+        print(separador)
+        print("[!] ALERTAS Y ESTADO DEL CENTRO:")
 
         alertas = gestor.obtener_alertas_sistema()
+        # Si falta personal, resumimos los avisos de cobertura de ese servicio.
+        falta_conserjeria = any(a.startswith("Falta personal de conserjería (") for a in alertas)
+        falta_limpieza = any(a.startswith("Falta personal de limpieza (") for a in alertas)
 
-        if alertas:
-            for alerta in alertas:
-                print(f"- {alerta}")
-        else:
-            print("Todo está correcto.")
+        for alerta in alertas:
+            if falta_conserjeria and alerta.startswith("Conserjería ("):
+                continue
+            if falta_limpieza and alerta.startswith("Falta personal de limpieza en "):
+                continue
 
-        # Mostramos las opciones del menú
-        print("\n========== MENÚ PRINCIPAL ==========")
+            if alerta.startswith("Falta personal de "):
+                alerta = alerta.split(" (actual:")[0]
+            else:
+                alerta = alerta.replace("(actual:", "(Actual:")
+                alerta = alerta.replace(", mínimo:", " / Mínimo:").replace(", máximo:", " / Máximo:")
+            print(f"    [!] ALERTA: {alerta}")
 
-        print("\n--- GESTIÓN DE PERSONAS (ALTAS) ---")
-        print("1. Alta de alumno")
-        print("2. Alta de profesor")
-        print("3. Alta de conserje")
-        print("4. Alta de personal de limpieza")
+        if not alertas:
+            print("    Todo está correcto.")
 
-        print("\n--- GESTIÓN DE BAJAS ---")
-        print("5. Baja de alumno")
-        print("6. Baja de profesor")
-        print("7. Baja de conserje")
-        print("8. Baja de personal de limpieza")
-
-        print("\n--- GESTIÓN DE INFRAESTRUCTURA Y TURNOS ---")
-        print("9. Cambiar turno")
-        print("10. Cambiar zona asignada")
-
-        print("\n--- GESTIÓN ACADÉMICA Y CALIFICACIONES ---")
-        print("11. Asignar profesor a una asignatura")
-        print("12. Introducir o modificar nota individual")
-        print("13. Introducción masiva de notas por grupo")
-        print("14. Imprimir expediente de alumno")
-
-        print("\n--- ALMACENAMIENTO Y SALIDA ---")
-        print("15. Guardar cambios y salir")
+        print(separador)
+        print("1. Alta de Alumno")
+        print("2. Alta de Profesor")
+        print("3. Alta de Conserje")
+        print("4. Alta de Personal de Limpieza")
+        print("5. Baja de Alumno")
+        print("6. Baja de Profesor")
+        print("7. Baja de Conserje")
+        print("8. Baja de Personal de Limpieza")
+        print("9. Cambiar Turno (Conserjería / Limpieza)")
+        print("10. Cambiar Zona Asignada (Personal de Limpieza)")
+        print("11. Asignar Profesor a Asignatura")
+        print("12. Introducir / Modificar Nota Individual")
+        print("13. Introducción Masiva de Notas por Grupo")
+        print("14. Imprimir Expediente de Alumno")
+        print("15. Guardar Cambios y Salir")
+        print(separador)
 
         # Validamos que la opción sea un número entero
         try:
-            opcion = int(input("\nElige una opción: "))
+            opcion = int(input("Seleccione una opción: "))
         except ValueError:
             print("Debes introducir un número entero.")
             continue
@@ -658,12 +702,12 @@ def menu_principal() -> None:
                 dar_de_baja(gestor.limpieza)
 
             case 9:
-                # Cambiar turno
-                pass
+                # Cambiar Turno
+                cambiar_turno(gestor)
 
             case 10:
-                # Cambiar zona asignada
-                pass
+                # Cambiar Zona
+                cambiar_zona(gestor)
 
             case 11:
                 # Asignar profesor a una asignatura
