@@ -710,6 +710,7 @@ def menu_principal() -> None:
                 cambiar_zona(gestor)
 
             case 11:
+                # no me ha dado tiempo a más
                 # Asignar profesor a una asignatura
                 pass
 
